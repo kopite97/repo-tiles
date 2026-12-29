@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RepoTiles · 집계 관리</title>
+  <link rel="icon" href="/assets/tiles.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/rules.css">
+  <script type="module" src="/assets/rules.js"></script>
+</head>
+<body>
+<main id="page">
+  <nav class="row">
+    <a class="brand flex" href="/"><img width="26" height="26" src="/assets/tiles.svg" alt="">RepoTiles <small>로컬 시안</small></a>
+    <div class="flex tabs"><a href="/">임베드 보기</a><a href="/admin">관리자 화면</a><a href="/admin/projects">수집 관리</a><a aria-current="page">집계 관리</a></div>
+  </nav>
+  <div class="title row">
+    <div>
+      <div id="eyebrow">ACTIVITY &nbsp; / &nbsp; LOCAL</div>
+      <h1 class="flex">집계 관리 <span id="badge"></span></h1>
+    </div>
+    <div class="actions flex">
+      <a href="/admin/projects">← 수집 관리</a>
+      <button id="reset">새로고침</button>
+      <button id="save" disabled>저장 및 재집계</button>
+    </div>
+  </div>
+  <p id="message" role="status" aria-live="polite">집계 정보를 읽고 있습니다.</p>
+  <div id="content" hidden>
+    <section id="totals" aria-label="전체 수집 이력의 판정 합계"></section>
+    <div class="row context"><span id="details"></span><span id="evidence"></span></div>
+    <div class="edit">
+      <section>
+        <div class="row"><h2>작성자와 봇</h2><button class="soft" id="unlinked">미연결 검토</button></div>
+        <p>계정 ID로 구분합니다. 별칭이 같아도 병합하지 않습니다.</p>
+        <div class="person headings"><span>계정 · 감지</span><span>표시 별칭</span><span>봇 판정</span><span>귀속</span></div>
+        <div id="peopleList"></div>
+        <p>미확인 작성자는 팀 합계에 포함합니다. 아래 목록에서 커밋별 귀속을 바꿀 수 있습니다.</p>
+      </section>
+      <section>
+        <h2>날짜와 경로</h2>
+        <label for="zone">프로젝트 시간대</label>
+        <select id="zone"></select>
+        <div class="row paths"><label for="patterns">제외 경로</label><button class="soft" id="example">문서 예시 넣기</button></div>
+        <textarea id="patterns" rows="3" spellcheck="false" placeholder="Docs/Plans/**&#10;Library/**"></textarea>
+        <p>한 줄에 규칙 하나를 입력하세요. 대소문자를 구분하며 비우면 경로를 검사하지 않습니다. <code>*</code>는 한 경로 구간, <code>**</code>는 하위 폴더까지, <code>?</code>는 한 글자를 뜻합니다.</p>
+        <p>이름 변경 전후를 포함해 모든 경로가 일치해야 제외합니다. 머지는 첫 부모와 비교합니다.</p>
+      </section>
+    </div>
+    <section id="review">
+      <div class="row">
+        <div><h2>커밋 판정과 교정</h2><p>선택한 버전의 판정입니다. 교정은 재집계 후 반영됩니다.</p></div>
+        <div class="flex tools">
+          <select id="category" aria-label="판정 필터">
+            <option value="all">전체 판정</option>
+            <option value="unknown">미확인 작성자</option>
+            <option value="corrected">교정한 커밋</option>
+            <option value="bots">봇</option>
+            <option value="merges">머지</option>
+            <option value="empty">빈 커밋</option>
+            <option value="excluded">경로 제외</option>
+            <option value="include">집계 대상</option>
+            <option value="pending">판정 보류</option>
+          </select>
+          <input id="search" type="search" maxlength="40" aria-label="SHA 검색" placeholder="SHA 검색">
+        </div>
+      </div>
+      <div class="decision headings"><span>현지일 · SHA 끝 8자</span><span>원본 작성자</span><span>판정 근거</span><span>커밋별 귀속 교정</span></div>
+      <div id="rows"></div>
+      <div class="row pager">
+        <span id="resultCount" role="status"></span>
+        <div class="flex actions"><button id="prev">이전</button><span id="currentPage"></span><button id="next">다음</button></div>
+      </div>
+    </section>
+    <section class="history">
+      <div><h2>집계 이력</h2><p>과거 설정을 선택해 검토할 수 있습니다. 복원하면 현재 수집 이력에 그 규칙을 적용한 새 버전을 만듭니다.</p></div>
+      <div class="flex actions"><select id="history" aria-label="집계 버전"></select><button id="restore" disabled>이 규칙으로 복원</button></div>
+    </section>
+  </div>
+  <div id="notice" role="status"></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+# Local accounts, snapshots, SQLite sidecars and release artifacts
+.local/
+.repotiles-backups/
+mock-accounts.txt
+*.sqlite*
+*.db
+*.db-*
+*.zip
+*.bak
+*.log
+
+# Private project notes and credentials
+RepoTiles-Handoff/
+GITHUB-APP-PLAN.md
+RepoTiles-PLAN.md
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Dependencies, caches and generated reports
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db

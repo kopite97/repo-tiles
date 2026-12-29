@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RepoTiles · 접근 관리</title>
+<link rel="icon" href="/assets/tiles.svg">
+<link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/access.css">
+<script type="module" src="/assets/access.js"></script>
+</head>
+<body>
+<main id="page">
+  <nav class="row">
+    <a class="brand flex" href="/"><img width="26" height="26" src="/assets/tiles.svg" alt="">RepoTiles <small>로컬 시안</small></a>
+    <div class="flex tabs"><a href="/">임베드 보기</a><a href="/admin">관리자 화면</a><a href="/admin/projects">수집 관리</a><a aria-current="page" href="/admin/access">접근 관리</a></div>
+  </nav>
+  <div class="title row">
+    <div><div id="eyebrow">ACCESS &nbsp; / &nbsp; LOCAL</div><h1>접근 관리</h1></div>
+    <div class="actions flex">
+      <select id="project" aria-label="관리할 프로젝트"></select>
+      <button id="reload">새로고침</button>
+    </div>
+  </div>
+  <p>로그인 권한과 커밋 작성자 귀속은 별도로 관리합니다. 이 화면의 변경은 선택한 모의 프로젝트에만 적용됩니다.</p>
+  <section>
+    <div class="row"><h2>프로젝트 권한</h2><span class="chip" id="count"></span></div>
+    <p>관리자는 위젯, 수집, 집계와 접근 권한을 관리합니다. 팀 열람자는 게시한 팀 위젯을 볼 수 있습니다.</p>
+    <div id="users"></div>
+  </section>
+  <section>
+    <div class="row"><h2>감사 기록</h2><select id="filter" aria-label="기록 필터"><option value="all">전체 결과</option><option value="ok">성공</option><option value="bad">거부 및 오류</option></select></div>
+    <p id="scope"></p>
+    <div class="entry head"><span>시각 · KST</span><span>실행 계정</span><span>작업</span><span>대상</span><span>결과</span></div>
+    <div id="events"></div>
+    <div class="actions flex pager"><button id="newest">최신 기록</button><button id="older">이전 기록</button></div>
+  </section>
+  <div id="notice" role="status" aria-live="polite"></div>
+</main>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RepoTiles · 로컬 계정</title>
+<link rel="icon" href="/assets/tiles.svg">
+<link rel="stylesheet" href="/assets/style.css"><link rel="stylesheet" href="/assets/access.css">
+<script type="module" src="/assets/login.js"></script>
+</head>
+<body>
+<main class="login">
+  <div class="brand"><img width="28" height="28" src="/assets/tiles.svg" alt="">RepoTiles <small>로컬 시안</small></div>
+  <section>
+    <div id="eyebrow">LOCAL &nbsp; / &nbsp; ACCOUNT</div>
+    <h1 id="heading">모의 계정 로그인</h1>
+    <form id="signIn" hidden method="post">
+      <p>이 PC의 모의 계정을 사용합니다. 실제 계정 정보는 입력하지 마세요.</p>
+      <label>계정 이름<input id="name" autocomplete="off" required maxlength="48" spellcheck="false" placeholder="계정 이름"></label>
+      <label>모의 로그인 코드<input type="password" id="code" required maxlength="128" autocomplete="off" placeholder="이 PC에서 발급된 코드"></label>
+      <button class="primary" type="submit">로그인</button>
+      <div class="hint">프로젝트 폴더의 <code>.local/mock-accounts.txt</code>에서 계정 이름과 코드를 확인하세요.</div>
+    </form>
+    <div id="signedIn" hidden>
+      <p>현재 계정에 허용된 프로젝트입니다.</p>
+      <div id="roles"></div>
+      <div class="actions flex"><a id="return" href="/">위젯 보기</a><a id="manage" href="/admin" hidden>관리자 화면</a><button id="logout">로그아웃</button></div>
+    </div>
+    <div role="status" id="notice"></div>
+  </section>
+  <a class="return" href="/">← 홈으로</a>
+</main>
+</body>
+</html>

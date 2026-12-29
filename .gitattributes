@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+# The Windows rollback drill verifies this file against its archived bytes.
+requirements.txt text eol=crlf

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RepoTiles · 수집 관리</title>
+  <link rel="icon" href="/assets/tiles.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <link rel="stylesheet" href="/assets/projects.css">
+  <script type="module" src="/assets/projects.js"></script>
+</head>
+<body>
+<main id="page">
+  <nav class="row">
+    <a class="brand flex" href="/"><img width="26" height="26" src="/assets/tiles.svg" alt="">RepoTiles <small>로컬 시안</small></a>
+    <div class="flex tabs"><a href="/">임베드 보기</a><a href="/admin">관리자 화면</a><a href="/admin/projects" aria-current="page">수집 관리</a></div>
+  </nav>
+  <div class="title row">
+    <div><div id="eyebrow">REPOSITORIES &nbsp; / &nbsp; LOCAL</div><h1>저장소 수집 관리</h1></div>
+    <div class="actions"><button id="refresh">상태 새로고침</button></div>
+  </div>
+  <p>모의 웹훅을 받고 15분마다 전체 브랜치를 대조합니다. GitHub에 접속하지 않으며 결과는 이 PC의 SQLite에만 저장됩니다.</p>
+  <section class="row" id="operations" aria-label="로컬 운영 상태">
+    <div class="flex"><span class="health wait" id="ready">상태 확인 중</span><span id="worker"></span><span id="schema"></span></div>
+    <div class="flex actions"><span id="lastBackup"></span><button id="backup" hidden>지금 백업</button></div>
+  </section>
+  <div id="projects"></div>
+  <div id="notice" role="status" aria-live="polite"></div>
+</main>
+<template id="project">
+  <article>
+    <header class="row">
+      <div class="flex">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="3"/><circle cx="6" cy="19" r="3"/><circle cx="18" cy="5" r="3"/><path d="M6 8v8M18 8c0 8-8 4-11 8"/></svg>
+        <h2></h2><span class="badge"></span>
+      </div>
+      <small class="timestamp"></small>
+    </header>
+    <div class="metrics"></div>
+    <section class="pipeline" hidden>
+      <div class="row">
+        <div>
+          <div class="flex"><h3>작업 대기열</h3><span class="health"></span></div>
+          <p class="schedule"></p>
+        </div>
+        <div class="actions flex">
+          <select aria-label="모의 시나리오">
+            <optgroup label="웹훅">
+              <option value="push">Push · 3건</option>
+              <option value="examples">집계 검증용 Push · 8건</option>
+              <option value="duplicate">같은 이벤트 두 번 전송</option>
+              <option value="reverse">강제 Push 먼저 수신</option>
+              <option value="missed">웹훅 누락 · 3건</option>
+              <option value="bulk">대량 Push · 2,051건</option>
+              <option value="tag">태그 무시</option>
+            </optgroup>
+            <optgroup label="lab/updates 브랜치">
+              <option value="create">기본 브랜치에서 생성</option>
+              <option value="force">강제 Push · 1건</option>
+              <option value="delete">브랜치 삭제</option>
+            </optgroup>
+            <optgroup label="오류와 복구">
+              <option value="invalid">잘못된 서명</option>
+              <option value="rate">호출 제한 · 8초</option>
+              <option value="outage">연속 실패 · 5회</option>
+            </optgroup>
+          </select>
+          <button class="send">모의 실행</button>
+          <button class="reconcile">지금 대조</button>
+        </div>
+      </div>
+      <p class="scenarioHint"></p>
+      <div class="jobs"></div>
+    </section>
+    <div class="refs"></div>
+    <div class="row summaryLine"></div>
+    <p class="note"></p>
+    <footer class="row">
+      <div class="flex actions">
+        <button class="run">초기 수집</button>
+        <button class="pause">중단 테스트</button>
+      </div>
+      <div class="actions flex"><a class="rules" hidden>집계 관리</a><button class="create">위젯 만들기 ↗</button></div>
+    </footer>
+  </article>
+</template>
+</body>
+</html>

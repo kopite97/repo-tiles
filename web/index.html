@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>RepoTiles · 활동</title>
+  <link rel="icon" href="/assets/tiles.svg">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/echarts.js"></script>
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+<main id="page">
+  <nav class="row" hidden>
+    <a class="brand flex" href="/"><img width="26" height="26" src="/assets/tiles.svg" alt="">RepoTiles <small>로컬 시안</small></a>
+    <div class="flex tabs"><a id="embedLink" href="/">임베드 보기</a><!--admin--><a id="adminLink" href="/admin">관리자 화면</a><a id="projectsLink" href="/admin/projects" hidden>수집 관리</a><!--/admin--></div>
+  </nav>
+  <div id="loading" role="status">위젯을 불러오는 중입니다.</div>
+  <div id="workspace" hidden>
+    <div class="row title">
+      <div><div id="eyebrow"></div><h1></h1></div>
+      <div class="flex actions" id="tools">
+        <button id="settings" aria-controls="panel" aria-expanded="false"><i data-icon="gear"></i>내 화면 설정</button>
+        <a id="wide" target="_blank" rel="noopener"><i data-icon="arrow"></i>전체 화면</a>
+      </div>
+      <!--admin--><div class="flex actions" id="manager" hidden>
+        <select id="widgets" aria-label="편집할 위젯"></select>
+        <button id="new"><i data-icon="plus"></i>새 위젯</button>
+        <button id="links"><i data-icon="link"></i>공유 및 관리</button>
+      </div><!--/admin-->
+    </div>
+    <div id="layout">
+      <div id="preview">
+        <article id="board" aria-label="커밋 활동">
+          <!--filters--><header class="row" id="filters">
+            <!--people--><div class="flex" id="people" role="group" aria-label="커밋 작성자"></div><!--/people-->
+            <div class="flex" id="filterOptions">
+              <!--merge--><button id="merge" role="switch" aria-checked="false">머지 포함</button><!--/merge-->
+              <!--bot--><button id="bot" role="switch" aria-checked="false">봇 포함</button><!--/bot-->
+            </div>
+          </header><!--/filters-->
+          <section id="graph" class="part">
+            <div class="row">
+              <h2><i data-icon="graph"></i>일별 커밋</h2>
+              <div class="flex">
+                <button class="back" id="recent" hidden>최근으로</button>
+                <div class="segments" id="days" role="group" aria-label="그래프 기간"></div>
+              </div>
+            </div>
+            <div class="row summary">
+              <div class="flex">
+                <div class="total"><span id="sum"></span><small>건</small></div>
+                <div class="stats"><b id="range"></b><span id="exclusion"></span></div>
+              </div>
+              <div class="flex focus"><span id="date"></span><strong id="count"></strong></div>
+            </div>
+            <div id="quiet" hidden>이 기간에는 커밋이 없습니다. <button id="jump"></button></div>
+            <div id="plot" role="group" aria-label="일별 커밋 그래프">
+              <div id="chart" aria-hidden="true"></div>
+              <div id="points"></div>
+            </div>
+          </section>
+          <section id="heatmap" class="part">
+            <div class="row">
+              <h2><i data-icon="calendar"></i>개발 활동</h2>
+              <div class="segments" id="heatDays" role="group" aria-label="히트맵 기간"></div>
+            </div>
+            <div id="activity"></div>
+            <div id="calendar">
+              <div class="weekdays" aria-hidden="true"><span>월</span><span>수</span><span>금</span><span>일</span></div>
+              <div id="scroll"><div id="grid" role="group" aria-label="날짜별 커밋 달력"></div></div>
+            </div>
+            <div class="row sub">
+              <span id="readout" aria-live="polite"></span>
+              <div id="legend" class="flex" aria-label="0건, 1건, 2~4건, 5~19건, 20건 이상">0건<i></i><i></i><i></i><i></i><i></i>20건 이상</div>
+            </div>
+          </section>
+          <footer class="row sub"><span id="source"></span><span id="policy"></span></footer>
+        </article>
+        <div id="info" role="status"></div>
+        <!--admin--><label id="simulate" hidden>미리보기 데이터
+          <select id="scenario">
+            <option value="normal">기본 활동</option>
+            <option value="empty">활동 없음</option>
+            <option value="large">하루 401건</option>
+            <option value="error">갱신 실패</option>
+          </select>
+        </label><!--/admin-->
+      </div>
+      <aside id="panel" hidden aria-labelledby="edTitle">
+        <div class="panelTop row"><h2 id="edTitle"></h2><button id="close" aria-label="닫기"><i data-icon="close"></i></button></div>
+        <div class="panelBody">
+          <p id="hint"></p>
+          <!--admin--><div id="adminFields">
+            <label class="row">위젯 제목<input id="title" maxlength="48" required></label>
+            <label class="row">공개 범위<select id="audience" title="게시 후 공개 범위는 복제한 초안에서 변경합니다."><option value="team">팀 전용</option><option value="public">공개 · 합계만</option></select></label>
+          </div><!--/admin-->
+          <hr>
+          <label class="row">테마<select id="theme"><option value="dark">다크</option><option value="light">라이트</option><option value="auto">시스템</option></select></label>
+          <div class="row">강조색<div class="flex" id="colors"></div></div>
+          <label class="row">배경<select id="background"><option value="solid">기본</option><option value="clear">투명</option></select></label>
+          <label class="row" id="graphPeriod">그래프 기간<select id="period"><option value="7">7일</option><option value="14">14일</option><option value="30">30일</option></select></label>
+          <label class="row" id="heatPeriod">히트맵 기간<select id="weeks"><option value="91">13주</option><option value="182">26주</option><option value="365">최근 1년</option></select></label>
+          <div id="visibleFields">
+            <hr><h3>표시할 항목</h3>
+            <label class="row">일별 커밋 그래프<input type="checkbox" id="showGraph"></label>
+            <label class="row">개발 활동 히트맵<input type="checkbox" id="showHeat"></label>
+          </div>
+          <!--admin--><div id="allow">
+            <hr><h3>열람자에게 허용할 필터</h3>
+            <label class="row">팀원별 조회<input type="checkbox" id="allowPeople"></label>
+            <label class="row">머지 포함 전환<input type="checkbox" id="allowMerge"></label>
+            <label class="row">봇 포함 전환<input type="checkbox" id="allowBot"></label>
+          </div><!--/admin-->
+          <!--personal--><div id="personalFilters">
+            <hr><h3>기본 필터</h3>
+            <!--merge--><label class="row">머지 포함<input type="checkbox" id="withMerge"></label><!--/merge-->
+            <!--bot--><label class="row">봇 포함<input type="checkbox" id="withBot"></label><!--/bot-->
+          </div><!--/personal-->
+          <!--admin--><div id="address"></div><!--/admin-->
+        </div>
+        <div class="row panelFoot"><button id="reset"></button><button id="apply" class="primary"></button></div>
+      </aside>
+    </div>
+  </div>
+</main>
+<div id="tooltip" hidden></div>
+<div id="toast" hidden role="status"></div>
+<!--admin--><dialog id="manage" aria-labelledby="shareHeader">
+  <div class="panelTop row"><h2 id="shareHeader">공유 및 관리</h2><button aria-label="관리 창 닫기" id="dismiss"><i data-icon="close"></i></button></div>
+  <div class="panelBody">
+    <p id="shareInfo"></p>
+    <div id="shareFields">
+      <label class="row">위젯 형식<select id="kind"></select></label>
+      <input id="url" readonly aria-label="임베드 주소">
+      <div class="flex actions"><button id="copy">URL 복사</button><button id="html">HTML 복사</button><a id="open" target="_blank" rel="noopener">열기 ↗</a><a id="frame" target="_blank" rel="noopener">크기 테스트 ↗</a></div>
+    </div>
+    <hr>
+    <div class="flex actions"><button data-action="duplicate">복제</button><button data-action="rotate">주소 재발급</button><button data-action="pause">비활성화</button><button data-action="resume">다시 활성화</button><button data-action="retire" class="danger">폐기</button></div>
+    <p id="shareNotice" role="status"></p>
+  </div>
+</dialog><!--/admin-->
+</body>
+</html>

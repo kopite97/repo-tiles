@@ -1,0 +1,17 @@
+**
+!Dockerfile
+!requirements.txt
+!package.json
+!package-lock.json
+!repotiles.py
+!ops.py
+!tiles/
+tiles/**
+!tiles/*.py
+!tiles/*.sql
+!web/
+web/**
+!web/*.css
+!web/*.js
+!web/*.html
+!web/*.svg

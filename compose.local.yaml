@@ -1,0 +1,28 @@
+name: repotiles-mock
+services:
+  repotiles-mock:
+    image: repotiles-local:phase6
+    build:
+      context: .
+      dockerfile: Dockerfile
+    network_mode: none
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    volumes:
+      - data:/opt/repotiles/.local
+      - backups:/opt/repotiles/.repotiles-backups
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health/ready', timeout=3).close()"]
+      interval: 20s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+volumes:
+  data:
+  backups:
