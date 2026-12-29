@@ -5,6 +5,7 @@ import sqlite3
 from threading import Lock
 
 from .mock import CATALOG, replay, today
+from .queue import POLL_SECONDS, timestamp
 from .rollup import collected
 from .source import MockREST, SourceError
 from .store import database, now, transaction
@@ -25,15 +26,18 @@ def check_enabled(db, repo):
         raise Revoked
 
 
-def _begin(db, repo, day, name, default, branch_size, history_size):
+def _begin(db, repo, day, name, default, branch_size, history_size, installation_id):
     with transaction(db, write=True):
         check_enabled(db, repo)
+        registered = db.execute("SELECT installation_id FROM projects WHERE repo=?", (repo,)).fetchone()
+        if registered and registered[0] != installation_id:
+            raise Revoked
         db.execute("""
             INSERT INTO projects(repo,full_name,default_branch,sample_day,installation_id)
             VALUES(?,?,?,?,?)
             ON CONFLICT(repo) DO UPDATE SET full_name=excluded.full_name,
                 default_branch=excluded.default_branch
-        """, (repo, name, default, day.isoformat(), 8000+repo))
+        """, (repo, name, default, day.isoformat(), installation_id))
         open_run = db.execute(
             "SELECT id FROM runs WHERE repo=? AND status<>'complete'", (repo,)
         ).fetchone()
@@ -52,7 +56,7 @@ def _refs(db, run_id, verifying=False):
                            (run_id, verifying)))
 
 
-def _branch_page(db, run, rows, cursor):
+def _branch_page(db, run, rows, cursor, publish, at):
     repo, rid = run["repo"], run["id"]
     checking = run["phase"] == "verify"
     db.executemany("INSERT INTO branches(repo,run,ref,head,verifying) VALUES(?,?,?,?,?)",
@@ -63,12 +67,12 @@ def _branch_page(db, run, rows, cursor):
     if checking:
         if _refs(db, rid) == _refs(db, rid, True):
             # This pointer is the sole publication point for new widget data.
-            db.execute("""UPDATE projects SET active_run=?,last_success=?,last_check=unixepoch(),
-                          next_poll=unixepoch()+900 WHERE repo=?""",
-                       (rid, now(), repo))
+            db.execute("""UPDATE projects SET active_run=?,last_success=?,last_check=?,
+                          next_poll=? WHERE repo=?""",
+                       (rid, now(), at, at+POLL_SECONDS, repo))
             db.execute("UPDATE runs SET phase='done',status='complete' WHERE id=?", (rid,))
             db.execute("DELETE FROM branches WHERE run=? AND verifying=1", (rid,))
-            collected(db, repo)
+            publish(db, repo)
             return
         # New or changed branches while paging. Keep acquired historical objects.
         db.execute("DELETE FROM branches WHERE run=? AND verifying=0", (rid,))
@@ -127,10 +131,11 @@ def _history_page(db, run, head, rows, cursor):
     _advance(db, rid)
 
 
-def _step(db, source, name, run):
+def _step(db, source, name, run, prepare, clock):
     check_enabled(db, run["repo"])
     rid = run["id"]
     head = None
+    publish = collected
     if run["phase"] == "history":
         head, page = db.execute("""
             SELECT sha,next_page FROM heads
@@ -139,6 +144,9 @@ def _step(db, source, name, run):
         rows, cursor = source.commits(name, head, page, run["history_size"])
     else:
         rows, cursor = source.branches(name, run["branch_page"], run["branch_size"])
+        if prepare and run["phase"] == "verify" and cursor is None:
+            if _refs(db, rid) == {**_refs(db, rid, True), **dict(rows)}:
+                publish = prepare(db, run)
 
     # No transport call holds a write lock. Changes and next cursor commit together.
     with transaction(db, write=True):
@@ -151,7 +159,33 @@ def _step(db, source, name, run):
         if head:
             _history_page(db, run, head, rows, cursor)
         else:
-            _branch_page(db, run, rows, cursor)
+            _branch_page(db, run, rows, cursor, publish, clock())
+
+
+def collect_from(db, repo, client, *, installation_id, day, prepare=None, max_pages=None,
+                 branch_size=100, history_size=100, clock=timestamp):
+    """Caller owns the connection, source and exclusive run. Verify before publishing."""
+    check_enabled(db, repo)
+    name, default = client.metadata(repo)
+    rid = _begin(db, repo, day, name, default, branch_size, history_size, installation_id)
+    try:
+        steps = 0
+        while True:
+            run = db.execute("SELECT * FROM runs WHERE id=?", (rid,)).fetchone()
+            if run["status"] == "complete":
+                return dict(run)
+            if max_pages is not None and steps >= max_pages:
+                db.execute("UPDATE runs SET status='paused',updated=? WHERE id=?", (now(), rid))
+                return dict(run, status="paused")
+            _step(db, client, name, run, prepare, clock)
+            steps += 1
+    except (SourceError, sqlite3.IntegrityError) as error:
+        message = str(error) if isinstance(error, SourceError) else "페이지 데이터가 중복되거나 올바르지 않습니다."
+        db.execute("UPDATE runs SET status='failed',error=?,updated=? WHERE id=?",
+                   (message, now(), rid))
+        if isinstance(error, SourceError):
+            raise
+        raise SourceError(message) from None
 
 
 def collect(path: Path, repo: int, *, source=None, max_pages=None,
@@ -168,23 +202,7 @@ def collect(path: Path, repo: int, *, source=None, max_pages=None,
             day = date.fromisoformat(existing[0]) if existing else day or today()
             responder = source or replay(db, repo, day).respond
             with MockREST(responder) as client:
-                name, default = client.metadata(repo)
-                rid = _begin(db, repo, day, name, default, branch_size, history_size)
-                try:
-                    steps = 0
-                    while True:
-                        run = db.execute("SELECT * FROM runs WHERE id=?", (rid,)).fetchone()
-                        if run["status"] == "complete":
-                            return dict(run)
-                        if max_pages is not None and steps >= max_pages:
-                            db.execute("UPDATE runs SET status='paused',updated=? WHERE id=?", (now(), rid))
-                            return dict(run, status="paused")
-                        _step(db, client, name, run)
-                        steps += 1
-                except (SourceError, sqlite3.IntegrityError) as error:
-                    message = str(error) if isinstance(error, SourceError) else "페이지 데이터가 중복되거나 올바르지 않습니다."
-                    db.execute("UPDATE runs SET status='failed',error=?,updated=? WHERE id=?",
-                               (message, now(), rid))
-                    raise SourceError(message) from None
+                return collect_from(db, repo, client, installation_id=8000+repo, day=day,
+                                    max_pages=max_pages, branch_size=branch_size, history_size=history_size)
     finally:
         _locks[repo].release()

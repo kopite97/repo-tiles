@@ -41,7 +41,7 @@ def accounts(db, p):
     """, (p["repo"], p["active_run"]))}
 
 
-def settings(db, p, version=None):
+def settings(db, p, version=None, *, demo=True):
     repo = p["repo"]
     zone, exclusions, authors, assignments = p["timezone"], [], {}, []
     if version:
@@ -57,8 +57,10 @@ def settings(db, p, version=None):
         """, (repo, version))]
     for number, uid in enumerate(accounts(db, p), 1):
         if uid not in authors:
-            alias = mock.AUTHORS[uid][1] if uid in mock.AUTHORS else (
-                "build-bot" if uid == 99 else f"작성자 {number}")
+            alias = f"작성자 {number}"
+            if demo:
+                alias = mock.AUTHORS[uid][1] if uid in mock.AUTHORS else (
+                    "build-bot" if uid == 99 else alias)
             authors[uid] = dict(id=uid, alias=alias, bot="auto")
     return dict(timezone=zone, exclusions=exclusions, authors=sorted(authors.values(), key=lambda a:a["id"]),
                 assignments=assignments)
@@ -92,11 +94,11 @@ def validate(db, p, config):
     changes.sort(key=lambda a:a["sha"])
 
 
-def _start(db, p, config, cause, restored=None):
+def _start(db, p, config, cause, restored=None, *, demo=True):
     repo = p["repo"]
     last = latest(db, repo)
     version = last["version"]+1 if last else 1
-    old = settings(db, p, p["active_version"])
+    old = settings(db, p, p["active_version"], demo=demo)
     # Do not serve a former alias, bot or path scope during a restrictive edit.
     restricted = any(old[k] != config[k] for k in ("authors", "assignments", "exclusions"))
     db.execute("""
@@ -112,16 +114,16 @@ def _start(db, p, config, cause, restored=None):
     return version
 
 
-def _build(db, p, version, source=None, *, reuse=False):
+def _build(db, p, version, source=None, *, reuse=False, demo=True):
     repo, run = p["repo"], p["active_run"]
-    config = settings(db, p, version)
+    config = settings(db, p, version, demo=demo)
     zone = ZoneInfo(config["timezone"])
     patterns = config["exclusions"]
     authors = {a["id"]: a["bot"] for a in config["authors"]}
     mapping = {a["sha"]: a["author"] for a in config["assignments"]}
     defaults = accounts(db, p)
-    if source is None:
-        source = paths.MockChanges(mock.replay(db, repo) if patterns else None)
+    if source is None and patterns:
+        source = paths.MockChanges(mock.replay(db, repo))
     previous = p["active_version"] if reuse else None
     output = []
     for c in db.execute("""
@@ -138,7 +140,8 @@ def _build(db, p, version, source=None, *, reuse=False):
         day = datetime.fromisoformat(c["authored_utc"]).astimezone(zone).date().isoformat()
         verdict, reason = paths.classify(c, patterns, source)
         output.append((repo, version, c["sha"], day, author, c["parent_count"] >= 2, bot, verdict, reason))
-    return output, previous, source.file_pages, source.tree_reads
+    return (output, previous, source.file_pages if source is not None else 0,
+            source.tree_reads if source is not None else 0)
 
 
 def _finish(db, p, version, result):
@@ -179,14 +182,16 @@ def _finish(db, p, version, result):
                ("incomplete" if missing else "ready", now(), pages, trees, repo, version))
 
 
-def collected(db, repo):
+def collected(db, repo, *, demo=True):
     """Part of the same atomic publication as the full or incremental collection."""
     p = project(db, repo)
     last = latest(db, repo)
-    config = settings(db, p, last["version"] if last else None)
-    version = _start(db, p, config, "collection" if last else "initial")
+    config = settings(db, p, last["version"] if last else None, demo=demo)
+    if not demo and config["exclusions"]:
+        raise Incomplete("경로 규칙이 설정된 프로젝트는 메타데이터만으로 집계할 수 없습니다.")
+    version = _start(db, p, config, "collection" if last else "initial", demo=demo)
     reuse = bool(last and last["version"] == p["active_version"])
-    _finish(db, p, version, _build(db, p, version, reuse=reuse))
+    _finish(db, p, version, _build(db, p, version, reuse=reuse, demo=demo))
 
 
 def initialize(db):

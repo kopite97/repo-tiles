@@ -13,6 +13,12 @@ mock-accounts.txt
 RepoTiles-Handoff/
 GITHUB-APP-PLAN.md
 RepoTiles-PLAN.md
+RepoTiles-DEPLOYMENT-PLAN.md
+RepoTiles-INITIAL-VERIFICATION.md
+connection.json
+*.dpapi
+*.cred
+*.fernet
 .env
 .env.*
 !.env.example

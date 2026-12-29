@@ -20,8 +20,8 @@ class Rejected(Exception):
         super().__init__(message)
 
 
-def signature(raw):
-    return "sha256=" + hmac.digest(_SECRET, raw, "sha256").hex()
+def signature(raw, key=_SECRET):
+    return "sha256=" + hmac.digest(key, raw, "sha256").hex()
 
 
 def _id(value):
@@ -64,18 +64,25 @@ def _parse(raw, event):
         raise Rejected(400, "지원하지 않는 이벤트 또는 잘못된 본문입니다.") from None
 
 
-def receive(path, raw, signed, delivery, event, *, at=None, fault=None):
+def receive(path, raw, signed, delivery, event, *, at=None, fault=None, key=_SECRET, binding=None):
     if len(raw) > MAX_BYTES:
         raise Rejected(413, "모의 이벤트 크기를 초과했습니다.")
-    if not signed.isascii() or not hmac.compare_digest(signature(raw), signed):
+    if (not key or not isinstance(signed, str) or not signed.isascii()
+            or not hmac.compare_digest(signature(raw, key), signed)):
         raise Rejected(401, "서명이 일치하지 않습니다.")
-    if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", delivery):
+    if not isinstance(delivery, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", delivery):
         raise Rejected(400, "전달 ID가 올바르지 않습니다.")
+    if binding and event == "ping":
+        return dict(result="pong", job=None)
     installation, repo, action, ref, head = _parse(raw, event)
+    if binding and installation != binding[0]:
+        raise Rejected(403, "등록되지 않은 설치입니다.")
     at = queue.timestamp() if at is None else at
     with database(path) as db, transaction(db, write=True):
-        registered = db.execute("SELECT repo,enabled FROM projects WHERE installation_id=?",
-                                (installation,)).fetchone()
+        bound_repo = binding[1] if binding else None
+        registered = db.execute("""SELECT repo,enabled FROM projects
+                                   WHERE installation_id=? AND (? IS NULL OR repo=?)""",
+                                (installation, bound_repo, bound_repo)).fetchone()
         allowed = repo if isinstance(repo, set) else {repo}
         if not registered or (repo is not None and registered["repo"] not in allowed):
             raise Rejected(403, "등록되지 않은 설치 또는 저장소입니다.")

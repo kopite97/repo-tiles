@@ -39,10 +39,16 @@ def _walk(tips, known, staged):
 
 
 class Reconcile:
-    def __init__(self, db, job, source, clock, expected_revision):
+    def __init__(self, db, job, source, clock, expected_revision, *,
+                 before_publish=None, aggregate=collected, get_revision=revision,
+                 branch_size=BRANCH_SIZE):
         self.db, self.job, self.source, self.clock = db, job, source, clock
         self.repo, self.id = job["repo"], job["id"]
         self.expected_revision = expected_revision
+        self.before_publish = before_publish
+        self.aggregate = aggregate
+        self.get_revision = get_revision
+        self.branch_size = branch_size
         self.project = queue.project(db, self.repo)
         self.name = self.project["full_name"]
         self.known = set()
@@ -81,7 +87,7 @@ class Reconcile:
         refs, page = {}, 1
         while page:
             self.heartbeat()
-            rows, page = self.source.branches(self.name, page, BRANCH_SIZE)
+            rows, page = self.source.branches(self.name, page, self.branch_size)
             self.branch_pages += 1
             for name, head in rows:
                 if name in refs:
@@ -152,6 +158,8 @@ class Reconcile:
                 self.history(target)
             checked = self.branches()
             if checked == refs:
+                if self.before_publish:
+                    self.before_publish()
                 self.publish(refs)
                 return
             refs = checked
@@ -166,7 +174,7 @@ class Reconcile:
         with self.checkpoint():
             project = queue.project(db, repo)
             if (project["active_run"] != self.project["active_run"]
-                    or revision(db, repo) != self.expected_revision
+                    or (self.get_revision and self.get_revision(db, repo) != self.expected_revision)
                     or db.execute("SELECT 1 FROM runs WHERE repo=? AND status<>'complete'", (repo,)).fetchone()):
                 raise SourceError("대조 중 저장소가 변경되어 재확인합니다.")
             added, instant = 0, self.clock()
@@ -176,7 +184,7 @@ class Reconcile:
                     INSERT INTO runs(repo,status,phase,branch_size,history_size,pages,history_pages,
                                      received,started,updated)
                     SELECT repo,'complete','done',?,?,pages+?,pages,received,?,? FROM jobs WHERE id=?
-                """, (BRANCH_SIZE, HISTORY_SIZE, self.branch_pages, stamp, stamp, self.id)).lastrowid
+                """, (self.branch_size, HISTORY_SIZE, self.branch_pages, stamp, stamp, self.id)).lastrowid
                 added = sum(_save_commit(db, repo, rid, self.staged[s]) for s in reachable)
                 db.executemany("INSERT INTO branches(repo,run,ref,head,verifying) VALUES(?,?,?,?,0)",
                                ((repo, rid, ref, head) for ref, head in refs.items()))
@@ -184,7 +192,7 @@ class Reconcile:
                                ((repo, rid, sha, n) for sha, n in targets.items()))
                 db.execute("UPDATE projects SET active_run=?,last_success=? WHERE repo=?",
                            (rid, stamp, repo))
-                collected(db, repo)
+                self.aggregate(db, repo)
             db.execute("UPDATE projects SET last_check=? WHERE repo=?", (instant, repo))
             db.execute("""UPDATE jobs SET status='done',error=NULL,owner=NULL,lease_until=NULL,
                           added=?,updated=? WHERE id=?""", (added, instant, self.id))
