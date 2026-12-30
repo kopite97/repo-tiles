@@ -9,6 +9,20 @@ mock-accounts.txt
 *.bak
 *.log
 
+# Local development and deployment documents
+/DEPLOYMENT-PLAN.md
+/H-DEVELOPMENT-PLAN.md
+/H6-OPEN-SIGNUP-PLAN.md
+/H6-PILOT-PLAN.md
+/H6-READINESS.md
+/PRODUCTION.md
+/WIDGET.md
+/h1/README.md
+/h2/README.md
+/h3/README.md
+/h4/README.md
+/h5/README.md
+
 # Private project notes and credentials
 RepoTiles-Handoff/
 GITHUB-APP-PLAN.md
