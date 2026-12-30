@@ -1,0 +1,104 @@
+name: repotiles-prod
+
+x-base: &base
+  image: ${REPOTILES_IMAGE:?use the verified local tag or approved digest}
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=256m,mode=1777"]
+  stop_grace_period: 30s
+  restart: "no"
+  ulimits:
+    core: 0
+
+services:
+  repotiles:
+    <<: *base
+    command: ["receiver"]
+    networks: [ingress]
+    volumes: [data:/data, authority:/authority]
+    secrets: [binding, webhook]
+    healthcheck:
+      test: ["CMD", "python", "-m", "production", "receiver-ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *base
+    profiles: [collection]
+    command: ["worker"]
+    networks: [github]
+    volumes: [data:/data, authority:/authority]
+    secrets: [binding, signing_key, signing_policy]
+    healthcheck:
+      test: ["CMD", "python", "-m", "production", "worker-ready"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+  ops:
+    <<: *base
+    profiles: [operations]
+    command: ["diagnose"]
+    network_mode: none
+    volumes: [data:/data, authority:/authority]
+    secrets: [binding]
+  check-key:
+    <<: *base
+    profiles: [key-check]
+    network_mode: none
+    command: ["check-key"]
+    secrets: [binding, signing_key, signing_policy]
+  backup:
+    <<: *base
+    profiles: [backup]
+    command: ["backup"]
+    network_mode: none
+    volumes: [data:/data, authority:/authority:ro, backups:/backups]
+    secrets: [binding, backup_key]
+  restore:
+    <<: *base
+    profiles: [restore]
+    command: ["version"]
+    network_mode: none
+    volumes: [restore:/data, backups:/backups:ro]
+    secrets: [binding, backup_key]
+  recover:
+    <<: *base
+    profiles: [cutover]
+    command: ["version"]
+    networks: [github]
+    volumes: [restore:/data, authority:/authority]
+    secrets: [binding, signing_key, signing_policy]
+
+networks:
+  ingress:
+    internal: true
+  github:
+    external: true
+    name: repotiles-prod-github
+volumes:
+  data:
+    external: true
+    name: ${REPOTILES_DATA:-repotiles-prod-data}
+  authority:
+    external: true
+    name: repotiles-prod-authority
+  backups:
+    external: true
+    name: repotiles-prod-backups
+  restore:
+    external: true
+    name: repotiles-prod-restore
+secrets:
+  binding:
+    file: ${REPOTILES_SECRETS:?select approved secret directory}/binding
+  webhook:
+    file: ${REPOTILES_SECRETS}/webhook
+  signing_policy:
+    file: ${REPOTILES_SECRETS}/signing_policy
+  signing_key:
+    file: ${REPOTILES_SECRETS}/signing_key
+  backup_key:
+    file: ${REPOTILES_SECRETS}/backup_key

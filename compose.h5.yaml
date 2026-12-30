@@ -1,0 +1,113 @@
+# H5 closed rehearsal. No host ports, network access or automatic initialization.
+x-locked: &locked
+  user: "10001:10001"
+  read_only: true
+  network_mode: none
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev,mode=0700,uid=10001,gid=10001"]
+  pids_limit: 96
+  mem_limit: 384m
+  pull_policy: never
+  restart: "no"
+  stop_grace_period: 25s
+  logging:
+    driver: local
+    options: {max-size: "2m", max-file: "2"}
+
+x-check: &check
+  interval: 15s
+  timeout: 6s
+  start_period: 6s
+  retries: 3
+
+x-policy: &policy
+  type: bind
+  source: "${H5_FILES:?provide a dedicated directory}/policy.json"
+  target: /etc/repotiles.json
+  read_only: true
+  bind: {create_host_path: false}
+
+services:
+  init:
+    <<: *locked
+    image: repotiles-h5-ops:${H5_TAG:?build H5 first}
+    profiles: [maintenance]
+    command: [init]
+    volumes: [*policy, "control:/control"]
+  ops:
+    <<: *locked
+    image: repotiles-h5-ops:${H5_TAG}
+    profiles: [maintenance]
+    mem_limit: 2g
+    volumes: [*policy, "control:/control", "sources:/data:ro", "archive:/archive", "ledger:/ledger", "restore:/restore"]
+    secrets: [archive_key,ledger_key]
+  admin:
+    <<: *locked
+    image: repotiles-h5-admin:${H5_TAG}
+    volumes: [*policy, "control:/control"]
+    secrets: [oauth]
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-m","h5.health","admin"]
+  hooks:
+    <<: *locked
+    image: repotiles-h5-hooks:${H5_TAG}
+    profiles: [receive]
+    volumes: [*policy, "control:/control"]
+    secrets: [webhook]
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-m","h5.health","hooks"]
+  worker:
+    <<: *locked
+    image: repotiles-h5-worker:${H5_TAG}
+    volumes: [*policy, "control:/control", "sources:/data", "sign:/run/sign:ro"]
+    depends_on:
+      signer: {condition: service_healthy}
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-m","h5.health","worker"]
+  signer:
+    <<: *locked
+    image: repotiles-h5-signer:${H5_TAG}
+    volumes: [*policy, "sign:/run/sign"]
+    secrets: [app_pem]
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-m","h5.health","signer"]
+  reader:
+    <<: *locked
+    image: repotiles-h5-reader:${H5_TAG}
+    volumes: [*policy, "control:/control:ro", "query:/run/query"]
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-m","h5.health","reader"]
+  web:
+    <<: *locked
+    image: repotiles-h5-web:${H5_TAG}
+    environment:
+      PUBLIC_HOST: "${H5_PUBLIC:?set public hostname}"
+      MANAGE_HOST: "${H5_MANAGE:?set management hostname}"
+    volumes: ["query:/run/query:ro"]
+    depends_on:
+      reader: {condition: service_healthy}
+    healthcheck:
+      <<: *check
+      test: ["CMD","python","-m","h5.health","web"]
+
+secrets:
+  oauth: {file: "${H5_FILES}/oauth"}
+  webhook: {file: "${H5_FILES}/webhook"}
+  app_pem: {file: "${H5_FILES}/app_pem"}
+  archive_key: {file: "${H5_FILES}/archive_key"}
+  ledger_key: {file: "${H5_FILES}/ledger_key"}
+
+volumes:
+  control: {}
+  sources: {}
+  sign: {}
+  query: {}
+  archive: {}
+  ledger: {}
+  restore: {}

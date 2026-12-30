@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>노션 임베드 체험 · RepoTiles</title>
+<link rel="icon" href="/embed/assets/tiles.svg">
+<link rel="stylesheet" href="/app/app.css">
+<script type="module" src="/app/notion.js"></script>
+</head><body>
+<header id="nav"><div class="navrow"><a class="brand" href="/"><img alt="" src="/embed/assets/tiles.svg">RepoTiles</a><span class="badge">노션 모의 페이지</span>
+<a href="/studio" class="right">관리 화면 ↗</a></div></header>
+<main class="notion">
+<h1>노션에서 시작하기</h1>
+<p>아래 블록에서 위젯을 만든 뒤 이 탭으로 돌아와 복사한 전용 주소를 붙여 넣으세요.</p>
+<form id="replace" class="line">
+<input type="text" aria-label="임베드 주소" required autocomplete="off">
+<button class="btn primary">주소 적용</button>
+<button type="button" id="reset" class="btn">공통 주소로</button>
+</form>
+<p role="status" id="feedback">이 PC에서만 열리는 연습용 주소입니다. 실제 노션 페이지는 변경되지 않습니다.</p>
+<iframe title="모의 노션 임베드" src="/embed/start" height="365"></iframe>
+</main>
+</body></html>

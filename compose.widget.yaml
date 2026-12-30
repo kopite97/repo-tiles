@@ -1,0 +1,50 @@
+name: repotiles-widget
+
+x-common: &common
+  pull_policy: never
+  user: "10001:10001"
+  read_only: true
+  restart: "no"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  ulimits:
+    core: 0
+  pids_limit: 32
+  mem_limit: 128m
+
+services:
+  reader:
+    <<: *common
+    image: ${WIDGET_READER_IMAGE:?use verified reader tag}
+    network_mode: none
+    # Live SQLite needs a directory for WAL sidecars. The DB connection itself uses mode=ro.
+    volumes: [data:/data, authority:/authority:ro, socket:/run/tiles]
+    secrets: [binding]
+  widget:
+    <<: *common
+    image: ${WIDGET_WEB_IMAGE:?use verified web tag}
+    environment:
+      WIDGET_HOST: ${WIDGET_HOST:?select approved public host}
+    depends_on: [reader]
+    networks: [ingress]
+    volumes: [socket:/run/tiles:ro]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import http.client, os; c=http.client.HTTPConnection('127.0.0.1',8770,timeout=3); c.request('GET','/embed/team/activity.json',headers={'Host':os.environ['WIDGET_HOST']}); assert c.getresponse().status == 200"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  ingress:
+    internal: true
+volumes:
+  socket:
+  data:
+    external: true
+    name: ${REPOTILES_DATA:?select live volume}
+  authority:
+    external: true
+    name: ${REPOTILES_AUTHORITY:?select authority volume}
+secrets:
+  binding:
+    file: ${WIDGET_BINDING:?select binding file only}

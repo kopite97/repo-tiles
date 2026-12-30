@@ -1,0 +1,17 @@
+@import url("./theme.css");
+footer.row{flex-wrap:wrap;row-gap:6px}
+#customize{color:var(--a);font-size:11px;font-weight:700}
+#prefs{width:min(350px,94vw);border-radius:14px;border:1px solid var(--line);background:var(--selected);color:var(--text);padding:16px;box-sizing:border-box}
+#prefs::backdrop{background:#18122e66}
+#prefs h2{font-size:16px;margin:0 0 12px}
+#prefs label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;margin:8px 0}
+#prefs select,#prefs button{font:inherit;border:1px solid var(--line);border-radius:7px;background:var(--chip);color:var(--text);padding:6px 9px}
+#prefs select{min-width:105px}
+#prefs button{font-size:12px}
+#prefs div{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+#prefs button:last-child{background:var(--a);color:var(--selected);margin-left:auto}
+#prefs p,#temporary{margin:8px 0;font-size:12px;color:var(--muted)}
+#temporary{padding-inline:10px}
+#board:has(#graph[hidden]) #heatmap{border-top:none}
+#board:has(#graph[hidden]) #heatmap .row{flex-wrap:wrap}
+@container(max-width:360px){.row{flex-wrap:wrap;gap:5px}.stats{gap:3px}}

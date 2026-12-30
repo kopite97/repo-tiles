@@ -1,0 +1,62 @@
+# Overlay for compose.h5.yaml. No host port or shared production network.
+# Only dedicated ingress connectors may later join their respective *_in networks.
+name: repotiles-h6
+x-relay: &relay
+  image: repotiles-h5-worker:${H5_TAG:?verified release required}
+  entrypoint: ["python","-m","h5.relay"]
+  user: "10001:10001"
+  read_only: true
+  pull_policy: never
+  restart: "no"
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 96m
+  pids_limit: 32
+  logging: {driver: "none"}
+
+services:
+  admin-relay:
+    <<: *relay
+    command: [admin]
+    networks: [auth_api, auth_out]
+  worker-relay:
+    <<: *relay
+    command: [worker]
+    profiles: [collect]
+    networks: [history_api, history_out]
+  admin:
+    network_mode: !reset null
+    networks: [admin_in, auth_api]
+    depends_on: [admin-relay]
+  worker:
+    network_mode: !reset null
+    profiles: [collect]
+    networks: [history_api]
+    depends_on:
+      worker-relay: {condition: service_started}
+  signer:
+    profiles: [collect]
+  hooks:
+    network_mode: !reset null
+    networks: [hooks_in]
+  reader:
+    profiles: [publish]
+    volumes:
+      - type: bind
+        source: "${H5_FILES}/grants"
+        target: /grants
+        read_only: true
+        bind: {create_host_path: false}
+  web:
+    profiles: [publish]
+    network_mode: !reset null
+    networks: [widget_in]
+
+networks:
+  admin_in: {internal: true}
+  hooks_in: {internal: true}
+  widget_in: {internal: true}
+  auth_api: {internal: true}
+  history_api: {internal: true}
+  auth_out: {}
+  history_out: {}

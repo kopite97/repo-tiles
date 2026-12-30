@@ -1,0 +1,81 @@
+:root {
+  color-scheme: light dark;
+  --paper: #fff; --text: #242331; --muted: #6a687e; --line: #e7e6ee;
+  --a: #7150cf; --chip: #f4f3f9; --empty: #edecf4; --gridline: #e7e6ef;
+  --selected: #fff; --shade: #f9f9fc; --over: #e7e1f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #19191e; --text: #f6f5fb; --muted: #b1afc4; --line: #35353f;
+    --a: #bb9afa; --chip: #262630; --empty: #30303b; --gridline: #393944;
+    --selected: #403457; --shade: #202027; --over: #423a54;
+  }
+}
+* {box-sizing: border-box}
+[hidden] {display: none !important}
+body {
+  margin: 0; color: var(--text); word-break: keep-all;
+  font: 14px/1.45 "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+button {font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation}
+button:focus-visible {outline: 2px solid var(--a); outline-offset: 2px}
+main {max-width: 1080px; margin: auto; container-type: inline-size; padding: 2px}
+article, #notice {background: var(--paper); border: 1px solid var(--line); border-radius: 15px}
+#notice {display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 160px; padding: 20px; flex-wrap: wrap}
+#notice, #quiet, .sub, #activity, footer {font-size: 12px; color: var(--muted)}
+#notice button, #jump, #recent {color: var(--a); font-size: 12px; font-weight: 600}
+section, footer {padding: 17px clamp(13px, 3.3cqw, 28px) 14px}
+#heatmap, footer {border-top: 1px solid var(--line)}
+.row, .flex, .segments, h1, h2, .focus {display: flex; gap: 9px; align-items: center; flex-wrap: wrap}
+.row {justify-content: space-between}
+h1, h2 {margin: 0; font-size: 16px; letter-spacing: -.55px}
+h1 svg, h2 svg {width: 19px; height: 19px; stroke: var(--a); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; fill: none}
+.segments {border-radius: 9px; gap: 2px; padding: 3px; background: var(--chip)}
+.segments button {padding: 5px 11px; border-radius: 6px; color: var(--muted); font-size: 12px}
+.segments button:hover {background: var(--over)}
+.segments button[aria-pressed=true] {background: var(--selected); color: var(--a); box-shadow: 0 1px 4px #25223818; font-weight: 700}
+.summary {margin-top: 12px}
+.total {font-size: clamp(34px, 6cqw, 44px); font-weight: 680; line-height: 1.1; letter-spacing: -1.5px}
+.total small {font-size: 16px; font-weight: 500; margin-left: 5px}
+.stats {margin-left: 5px; border-left: 1px solid var(--line); padding-left: 13px; font-size: 12px; color: var(--muted)}
+.stats b {display: block; color: var(--text); font-size: 13px; font-weight: 550}
+.focus {color: var(--muted); font-size: 13px}
+.focus strong {color: var(--a); font-size: 16px}
+#quiet {margin-top: 10px}
+#plot {position: relative; height: clamp(156px, 24cqw, 196px); margin-top: 9px}
+#chart, #points, #points button {position: absolute; inset: 0}
+#points button:hover {background: color-mix(in srgb, var(--a) 4%, transparent)}
+#activity {margin-top: 3px}
+#calendar {
+  display: flex; gap: 8px; margin: 12px 0;
+  --tile: clamp(12px, 1.55cqw, 16px); --gap: clamp(2px, .38cqw, 4px);
+}
+#grid, .weekdays {
+  display: grid; gap: var(--gap); grid-template-rows: 20px repeat(7, var(--tile));
+  align-items: center; font-size: 11px; color: var(--muted);
+}
+.weekdays {min-width: 14px}
+.weekdays span:nth-child(1) {grid-row: 2}
+.weekdays span:nth-child(2) {grid-row: 4}
+.weekdays span:nth-child(3) {grid-row: 6}
+.weekdays span:nth-child(4) {grid-row: 8}
+#scroll {min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: thin; padding: 3px; margin: -3px}
+#grid {grid-template-columns: repeat(var(--cols), minmax(11px, 1fr))}
+#grid span {white-space: nowrap; align-self: start}
+#grid button, #legend i {border-radius: 3px; height: var(--tile); background: color-mix(in srgb, var(--a) var(--level), var(--empty))}
+#grid button {min-width: 0; width: 100%}
+#grid button:is([aria-pressed=true], :hover, :focus-visible) {outline: 1.5px solid var(--text); outline-offset: 1px; z-index: 1}
+#legend {gap: 4px; font-size: 11px}
+#legend i {width: 11px; height: 11px}
+footer {padding-block: 11px; background: var(--shade); font-size: 11px; border-radius: 0 0 15px 15px}
+footer .flex {gap: 6px; font-weight: 650; font-size: 12px; color: var(--text); margin-right: auto}
+#tooltip {position: fixed; background: var(--text); color: var(--paper); z-index: 2; padding: 6px 10px; border-radius: 7px; font-size: 12px; pointer-events: none}
+@container (max-width: 480px) {
+  .segments button {padding: 5px 7px}
+  h1, h2 {gap: 5px; font-size: 14px}
+  .focus {font-size: 12px; gap: 4px}
+  .stats {margin-left: 0; padding-left: 9px}
+  .stats b, .sub {font-size: 11px}
+  footer {row-gap: 5px}
+}

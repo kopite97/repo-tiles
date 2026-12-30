@@ -1,0 +1,94 @@
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS charts
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY h2/web/app.js ./
+RUN node -e "const fs=require('node:fs'),s=fs.readFileSync('app.js','utf8').replace(/\\/\\* local-only \\*\\/[\\s\\S]*?\\/\\* end-local \\*\\//g,''); if(/local-only|end-local|demo-|demo\\/|PixelCrew/.test(s))process.exit(1);fs.writeFileSync('app.js',s)" && node --check app.js
+
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS base
+WORKDIR /opt/repotiles
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+COPY requirements.production.txt requirements.txt ./
+RUN python -m pip install --no-cache-dir --only-binary=:all: --no-deps -r requirements.production.txt -r requirements.txt \
+ && python -m pip check \
+ && python -c "import sqlite3; assert sqlite3.sqlite_version_info >= (3,45,1) and hasattr(sqlite3.Connection,'serialize')" \
+ && install -d -o 10001 -g 10001 -m 0700 /control /data /archive /ledger /restore /run/query /run/sign /run/secrets
+ARG SOURCE_SHA256
+LABEL org.opencontainers.image.revision="${SOURCE_SHA256}"
+COPY h5/__init__.py h5/config.py h5/health.py h5/ipc.py h5/
+USER 10001:10001
+
+FROM base AS visual
+COPY --from=charts /build/node_modules/echarts/dist/echarts.min.js node_modules/echarts/dist/
+COPY --from=charts /build/node_modules/echarts/LICENSE /build/node_modules/echarts/NOTICE node_modules/echarts/
+COPY --from=charts /build/node_modules/echarts/licenses/ node_modules/echarts/licenses/
+COPY web/charts.js web/model.js web/tiles.svg web/
+COPY widget/index.html widget/embed.css widget/
+COPY h1/web/frame.css h1/web/
+COPY h4/__init__.py h4/model.py h4/public.py h4/
+COPY h4/web/frame.css h4/web/frame.js h4/web/preferences.js h4/web/start.html h4/web/unavailable.html h4/web/
+COPY h5/http.py h5/
+
+FROM visual AS web
+COPY h5/web.py h5/
+RUN python -c "import h5.web"
+ENTRYPOINT ["python","-m","h5.web"]
+
+FROM base AS signer
+COPY h5/signer.py h5/
+RUN python -c "import h5.signer"
+ENTRYPOINT ["python","-m","h5.signer"]
+
+FROM base AS registry
+COPY h2/__init__.py h2/github.py h2/registry.py h2/
+COPY h3/__init__.py h3/control.py h3/
+COPY tiles/__init__.py tiles/commits.py tiles/
+
+FROM registry AS reader
+COPY h4/__init__.py h4/store.py h4/model.py h4/
+COPY h5/reader.py h5/
+RUN python -c "import h5.reader"
+ENTRYPOINT ["python","-m","h5.reader"]
+
+FROM visual AS admin
+COPY --from=registry /opt/repotiles/h2/ h2/
+COPY --from=registry /opt/repotiles/h3/ h3/
+COPY --from=registry /opt/repotiles/tiles/ tiles/
+COPY h1/web/icons.js h1/web/app.css h1/web/
+COPY h2/001.sql h2/server.py h2/session.py h2/
+COPY --from=charts /build/app.js h2/web/
+COPY h2/web/index.html h2/web/tiles.svg h2/web/style.css h2/web/
+COPY h3/001.sql h3/management.py h3/
+COPY h4/001.sql h4/admin.py h4/store.py h4/
+COPY h4/web/studio.html h4/web/studio.js h4/web/studio.css h4/web/
+COPY h5/admin.py h5/
+RUN python -c "import h5.admin"
+ENTRYPOINT ["python","-m","h5.admin"]
+
+FROM registry AS collection
+COPY github_pilot/__init__.py github_pilot/contract.py github_pilot/
+COPY production/__init__.py production/config.py production/store.py production/
+
+FROM collection AS hooks
+COPY production/receiver.py production/
+COPY h3/hooks.py h3/
+COPY h5/http.py h5/hooks.py h5/
+RUN python -c "import h5.hooks"
+ENTRYPOINT ["python","-m","h5.hooks"]
+
+FROM collection AS history
+COPY production/collection.py production/001.sql production/
+COPY h3/github.py h3/worker.py h3/
+
+FROM history AS worker
+COPY h5/worker.py h5/relay.py h5/
+RUN python -c "import h5.worker"
+ENTRYPOINT ["python","-m","h5.worker"]
+
+FROM history AS ops
+COPY h2/001.sql h2/
+COPY h3/001.sql h3/recovery.py h3/
+COPY h4/__init__.py h4/001.sql h4/store.py h4/model.py h4/
+COPY h5/ops.py h5/launch.sql h5/
+RUN python -c "import h5.ops"
+ENTRYPOINT ["python","-m","h5.ops"]

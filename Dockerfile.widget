@@ -1,0 +1,32 @@
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS charts
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS base
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /opt/repotiles
+COPY requirements.production.txt ./
+RUN python -m pip install --no-cache-dir --only-binary=:all: --no-deps -r requirements.production.txt \
+ && python -m pip check \
+ && python -c 'import pysqlite3 as sql; print(sql.sqlite_version); assert sql.sqlite_version_info >= (3,51,3)' \
+ && install -d -o 10001 -g 10001 -m 0700 /run/tiles /data /authority
+ARG SOURCE_SHA256
+LABEL org.opencontainers.image.revision="${SOURCE_SHA256}"
+COPY widget/__init__.py widget/
+USER 10001:10001
+
+FROM base AS reader
+COPY tiles/__init__.py tiles/commits.py tiles/
+COPY github_pilot/__init__.py github_pilot/contract.py github_pilot/
+COPY production/__init__.py production/config.py production/store.py production/
+COPY widget/reader.py widget/
+ENTRYPOINT ["python", "-m", "widget.reader"]
+
+FROM base AS web
+COPY --from=charts /build/node_modules/echarts/dist/echarts.min.js node_modules/echarts/dist/
+COPY --from=charts /build/node_modules/echarts/LICENSE /build/node_modules/echarts/NOTICE node_modules/echarts/
+COPY --from=charts /build/node_modules/echarts/licenses/ node_modules/echarts/licenses/
+COPY web/charts.js web/model.js web/tiles.svg web/
+COPY widget/public.py widget/index.html widget/embed.css widget/embed.js widget/
+ENTRYPOINT ["python", "-m", "widget.public"]

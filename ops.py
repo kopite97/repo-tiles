@@ -33,7 +33,7 @@ def release_files():
         "node_modules/echarts/NOTICE","node_modules/echarts/licenses/LICENSE-d3",
     ]
     names.extend("tiles/"+name+".py" for name in (
-        "__init__","access","activity","collector","hooks","incremental","mock","operations",
+        "__init__","access","activity","collector","commits","hooks","incremental","mock","operations",
         "paths","queue","recovery","review","rollup","source","store","worker"))
     names.extend("tiles/"+name for name in store.MIGRATIONS)
     names.extend("web/"+name for name in (
